@@ -27,7 +27,7 @@ const contactChannels = [
     label: "Email Us",
     value: "cal@renewably.ie",
     href: "mailto:cal@renewably.ie",
-    desc: "We reply within 2 hours during business hours",
+    desc: "We will get back to you as soon as we can",
   },
   {
     icon: "location",
@@ -309,13 +309,13 @@ export default function ContactPageClient() {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, painPoints: selectedPainPoints }),
       });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setFormError(data.error || "Something went wrong. Please try again.");
+        setFormError(data.error || data.message || "Something went wrong. Please try again.");
         setFormState("error");
         return;
       }
@@ -642,7 +642,7 @@ export default function ContactPageClient() {
                     Tell us about your business
                   </h2>
                   <p style={{ fontSize: 16, lineHeight: 1.7, color: "#535353" }}>
-                    Fill this in and we will get back to you within 24 hours with a personalised response.
+                    Tell us what you would like to improve and Cal will get back to you.
                     Takes about 60 seconds.
                   </p>
                 </div>
@@ -689,7 +689,7 @@ export default function ContactPageClient() {
                         You are in.
                       </h3>
                       <p style={{ fontSize: 16, lineHeight: 1.7, color: "#535353", maxWidth: 400, margin: "0 auto 32px" }}>
-                        We have received your enquiry. A real human will review it and get back to you within 24 hours with a suggested call time. Check your inbox for a confirmation.
+                        We have received your enquiry. Cal will review your message and get back to you.
                       </p>
 
                       <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>

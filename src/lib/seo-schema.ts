@@ -37,10 +37,6 @@ export function professionalService(): Json {
       "ESB Networks grid connection (NC6)",
       "AI automation for solar installers",
     ],
-    sameAs: [
-      "https://www.facebook.com/Renewably.ie/",
-      "https://www.instagram.com/renewablyhq/",
-    ],
     contactPoint: {
       "@type": "ContactPoint",
       telephone: SITE.phone,

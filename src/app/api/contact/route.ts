@@ -28,6 +28,7 @@ interface ContactFormData {
   message: string;
   source?: string;
   qualification?: Record<string, string>;
+  painPoints?: string[];
 }
 
 // ============================================================================
@@ -91,7 +92,14 @@ export async function POST(request: NextRequest) {
     const body: ContactFormData = await request.json();
 
     // Validate required fields
+    if (!body || typeof body !== "object" || [body.firstName, body.lastName, body.email, body.message].some(value => typeof value !== "string") || [body.phone, body.company, body.jobsPerMonth].some(value => value != null && typeof value !== "string")) {
+      return NextResponse.json({ error: "Please check the form details and try again." }, { status: 400 });
+    }
+    if (body.painPoints !== undefined && (!Array.isArray(body.painPoints) || body.painPoints.length > 6 || body.painPoints.some(point => typeof point !== "string" || point.length > 200))) {
+      return NextResponse.json({ error: "Please check the selected topics." }, { status: 400 });
+    }
     const { firstName, lastName, email, message } = body;
+    const selectedTopics = body.painPoints?.join("; ") || "";
 
     if (!firstName?.trim() || firstName.trim().length > 100) {
       return NextResponse.json({ error: "First name is required (max 100 characters)" }, { status: 400 });
@@ -182,7 +190,7 @@ export async function POST(request: NextRequest) {
           phone: body.phone?.trim() || null,
           role: body.company?.trim() ? "Prospect" : null,
           is_decision_maker: true,
-          notes: `Website enquiry: ${message.trim().slice(0, 200)}`,
+          notes: `Website enquiry: ${message.trim()}${selectedTopics ? `\nSelected topics: ${selectedTopics}` : ""}`,
         })
         .select("id")
         .single();
@@ -209,7 +217,8 @@ export async function POST(request: NextRequest) {
         notes: [
           `${source || "Website"} enquiry from ${fullName}`,
           qualText,
-          message.trim() ? `Message: ${message.trim().slice(0, 300)}` : "",
+          message.trim() ? `Message: ${message.trim()}` : "",
+          selectedTopics ? `Selected topics: ${selectedTopics}` : "",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -285,6 +294,7 @@ export async function POST(request: NextRequest) {
         ${message.trim() ? `<tr><td style="padding:16px 28px 4px;">
           <p style="margin:0 0 8px;color:rgba(255,255,255,0.45);font-size:11px;text-transform:uppercase;letter-spacing:0.06em;">Message</p>
           <p style="margin:0;color:rgba(255,255,255,0.85);font-size:14px;line-height:1.6;">${escapeHtml(message.trim())}</p>
+          ${selectedTopics ? `<p style="color:rgba(255,255,255,0.70);font-size:14px;">Selected topics: ${escapeHtml(selectedTopics)}</p>` : ""}
         </td></tr>` : ""}
         <tr><td style="padding:22px 28px 28px;">
           <a href="mailto:${escapeHtml(email.trim())}" style="display:inline-block;background:#F3D840;color:#0A0A0A;font-weight:700;font-size:14px;text-decoration:none;padding:12px 26px;border-radius:9999px;">Reply to ${escapeHtml(firstName.trim())}</a>
@@ -303,6 +313,7 @@ export async function POST(request: NextRequest) {
         body.company?.trim() ? `Company: ${body.company.trim()}` : "",
         qualText ? `\nWhat they need:\n${qualText}` : "",
         message.trim() ? `\nMessage:\n${message.trim()}` : "",
+        selectedTopics ? `\nSelected topics: ${selectedTopics}` : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -314,6 +325,7 @@ export async function POST(request: NextRequest) {
         subject,
         htmlBody,
         textBody,
+        replyTo: email.trim(),
         tag: "contact-form-notification",
         metadata: { source: "website", contactName: fullName, contactEmail: email.trim() },
       });
@@ -330,46 +342,46 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if (!savedContact && !emailSent) {
+      logger.error("Both database save and email notification failed for contact form");
+      return NextResponse.json({ success: false, message: "Sorry, we could not record your enquiry. Please email cal@renewably.ie directly." }, { status: 503 });
+    }
+
     // ── 3. Send auto-reply to the submitter ───────────────────────────────
     let autoReplySent = false;
 
     try {
       const replySubject = "Thanks for reaching out to Renewably";
       const replyHtml = `
-<!DOCTYPE html><html><head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#080808;font-family:system-ui,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;padding:40px 20px;">
-    <tr>
-      <td style="background:#141414;border-radius:16px;padding:32px;border:1px solid rgba(255,255,255,0.05);">
-        <div style="text-align:center;margin-bottom:24px;">
-          <span style="font-size:22px;font-weight:800;color:#F3D840;">Renewably</span>
-        </div>
-        <p style="color:rgba(255,255,255,0.85);font-size:15px;line-height:1.6;margin:0 0 16px;">
-          Hi ${escapeHtml(firstName.trim())},
-        </p>
-        <p style="color:rgba(255,255,255,0.85);font-size:15px;line-height:1.6;margin:0 0 16px;">
-          Thanks for getting in touch with Renewably. We've received your message and one of our team will be in touch within 24 hours.
-        </p>
-        <p style="color:rgba(255,255,255,0.70);font-size:14px;line-height:1.6;margin:0;">
-          If your enquiry is urgent, you can reach us directly at <a href="mailto:cal@renewably.ie" style="color:#F3D840;">cal@renewably.ie</a>.
-        </p>
-        <p style="color:rgba(255,255,255,0.50);font-size:13px;margin:24px 0 0;">
-          Best regards,<br>The Renewably Team
-        </p>
-      </td>
-    </tr>
-    <tr>
-      <td style="text-align:center;padding:20px 0 0;color:rgba(255,255,255,0.25);font-size:11px;">
-        Renewably &bull; Powering Ireland's Solar Future<br>
-        <a href="https://renewably.ie" style="color:#F3D840;text-decoration:none;">renewably.ie</a>
-      </td>
-    </tr>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thanks for contacting Renewably</title></head>
+<body style="margin:0;padding:0;background:#f4f3ef;font-family:Arial,Helvetica,sans-serif;color:#191919;">
+  <div style="display:none;max-height:0;overflow:hidden;">Thanks for getting in touch. Cal will review your enquiry and get back to you.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f3ef;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;">
+        <tr><td style="background:#0a0a0a;padding:25px 32px;border-bottom:4px solid #f3d840;">
+          <a href="https://renewably.ie" style="color:#ffffff;text-decoration:none;font-size:22px;font-weight:800;letter-spacing:-0.4px;">renewably<span style="color:#f3d840;">.</span></a>
+        </td></tr>
+        <tr><td style="padding:38px 32px 34px;">
+          <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;color:#111111;">Thanks for getting in touch.</h1>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Hi ${escapeHtml(firstName.trim())},</p>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Your enquiry has been received. I will review what you have shared and get back to you to discuss the next step.</p>
+          <p style="margin:0 0 24px;font-size:16px;line-height:1.7;">If you would like to add anything in the meantime, just reply to this email.</p>
+          <p style="margin:0;font-size:16px;line-height:1.6;">Thanks,<br><strong>Cal Chesters</strong><br><span style="color:#5d5d5d;font-size:14px;">Founder, Renewably</span></p>
+        </td></tr>
+        <tr><td style="padding:20px 32px;background:#faf9f6;border-top:1px solid #e8e6e1;color:#666666;font-size:13px;line-height:1.6;">
+          Practical AI and better operations for solar businesses.<br>
+          <a href="mailto:cal@renewably.ie" style="color:#333333;">cal@renewably.ie</a> &nbsp;|&nbsp; <a href="https://renewably.ie" style="color:#333333;">renewably.ie</a>
+        </td></tr>
+      </table>
+    </td></tr>
   </table>
 </body></html>`;
 
-      const replyText = `Hi ${firstName.trim()},\n\nThanks for getting in touch with Renewably. We've received your message and one of our team will be in touch within 24 hours.\n\nIf your enquiry is urgent, you can reach us directly at cal@renewably.ie.\n\nBest regards,\nThe Renewably Team`;
+      const replyText = `Hi ${firstName.trim()},\n\nYour enquiry has been received. I will review what you have shared and get back to you to discuss the next step.\n\nIf you would like to add anything in the meantime, just reply to this email.\n\nThanks,\nCal Chesters\nFounder, Renewably\ncal@renewably.ie\nhttps://renewably.ie`;
 
-      await sendEmail({
+      const reply = await sendEmail({
         to: email.trim(),
         subject: replySubject,
         htmlBody: replyHtml,
@@ -377,7 +389,7 @@ export async function POST(request: NextRequest) {
         tag: "contact-form-auto-reply",
         metadata: { source: "website" },
       });
-      autoReplySent = true;
+      autoReplySent = reply.success === true;
     } catch (replyError) {
       logger.warn("Could not send auto-reply email", {
         error: replyError instanceof Error ? replyError.message : String(replyError),
@@ -385,14 +397,6 @@ export async function POST(request: NextRequest) {
     }
 
     // ── 4. Return success ─────────────────────────────────────────────────
-    if (!savedContact && !emailSent) {
-      logger.error("Both database save and email notification failed for contact form");
-      return NextResponse.json(
-        { success: false, message: "Sorry, something went wrong. Please email cal@renewably.ie directly." },
-        { status: 503 }
-      );
-    }
-
     logger.info("Contact form submission received", {
       name: fullName,
       email: email.trim(),
@@ -405,7 +409,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Thank you! We'll be in touch within 24 hours.",
+      message: "Thank you! Cal will review your enquiry and get back to you.",
     });
   } catch (error) {
     logger.error("Contact form unhandled error", { error: error instanceof Error ? error.message : String(error) });
