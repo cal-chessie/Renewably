@@ -40,10 +40,10 @@ const contactChannels = [
 
 const steps = [
   { num: "01", title: "You fill in the form", desc: "Takes 60 seconds. Tell us about your business, your pain points, and what you need." },
-  { num: "02", title: "We reply within 24 hours", desc: "A real human reviews your enquiry and sends a personalised response with a suggested call time." },
-  { num: "03", title: "We jump on a 60-minute call", desc: "You show us how you work. We show you what your AI team would look like. No pitch, no pressure." },
-  { num: "04", title: "We build your team", desc: "We configure your AI agents, connect your tools, and deploy everything. You approve every step." },
-  { num: "05", title: "You start managing instead of doing", desc: "Your AI team handles the grunt work. You focus on growing your business and installing more solar." },
+  { num: "02", title: "Cal reviews your enquiry", desc: "You will receive a personal reply about what you need and the next step." },
+  { num: "03", title: "We talk about your business", desc: "We discuss how you work, what you would like to improve and any relevant demonstration." },
+  { num: "04", title: "We agree the work", desc: "We propose a practical first project with clear scope, costs and responsibilities." },
+  { num: "05", title: "We put it into practice", desc: "We deliver and test the agreed improvements with your team." },
 ];
 
 const painPoints = [
@@ -437,7 +437,7 @@ export default function ContactPageClient() {
                   transition={{ delay: 0.7, duration: 0.6 }}
                   style={{ fontSize: 'clamp(15px, 2vw, 18px)', lineHeight: 1.7, color: "rgba(255,255,255,0.6)", marginBottom: 'clamp(24px, 3vw, 40px)', maxWidth: 480 }}
                 >
-                  One hour. That is all it takes. We will look at your operation, show you what your AI team would look like, and give you a straight answer on whether it makes sense for your business. No fluff, no sales pitch.
+                  Tell us what you want to improve. We will look at how your business works, discuss practical options and show you relevant tools.
                 </m.p>
 
                 {/* Quick stats */}
@@ -448,9 +448,9 @@ export default function ContactPageClient() {
                   className="flex flex-wrap gap-4 sm:gap-6"
                 >
                   {[
-                    { value: "< 24h", label: "Response time" },
-                    { value: "60 min", label: "Strategy call" },
-                    { value: "5-7 days", label: "To go live" },
+                    { value: "Personal", label: "Response" },
+                    { value: "Practical", label: "Conversation" },
+                    { value: "Clear", label: "Next steps" },
                   ].map((stat) => (
                     <div key={stat.label} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <div style={{ width: 4, height: 'clamp(24px, 4vw, 32px)', borderRadius: 2, backgroundColor: YELLOW }} />
