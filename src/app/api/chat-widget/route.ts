@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { claudeConverse, isConfigured, type ClaudeMessage } from "@/lib/claude";
+import { claudeConverse, isConverseConfigured, type ClaudeMessage } from "@/lib/claude";
 import { getProductCanon } from "@/lib/product-canon";
 import { createServiceClient } from "@/lib/supabase";
 import { sendEmail } from "@/lib/postmark";
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
     // ENV GATE: no Anthropic key means no AI reply. Answer honestly, route to a
     // human, and still let lead capture run below. Never fabricate a response.
     let reply = AI_UNAVAILABLE_REPLY;
-    if (isConfigured()) {
+    if (isConverseConfigured()) {
       try {
         reply =
           (await claudeConverse({
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
         reply = AI_UNAVAILABLE_REPLY;
       }
     } else {
-      logger.warn("Chat widget: ANTHROPIC_API_KEY not configured; returning fallback reply");
+      logger.warn("Chat widget: no ANTHROPIC_API_KEY or OPENROUTER_API_KEY; returning fallback reply");
     }
 
     // ─── Lead Capture Logic ───

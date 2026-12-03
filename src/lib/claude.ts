@@ -609,14 +609,18 @@ export async function claudeConverse(opts: {
   maxTokens?: number;
   temperature?: number;
 }): Promise<string> {
-  const client = getClient();
-  if (!client) {
-    throw createError('Claude is not configured.', 'auth', false);
-  }
-
   const finalMessages = normalizeClaudeMessages(opts.messages);
   if (finalMessages.length === 0) {
     throw createError('No message content to send to Claude.', 'invalid_request', false);
+  }
+
+  const client = getClient();
+  if (!client) {
+    // No Anthropic key: fall back to OpenRouter when OPENROUTER_API_KEY is set.
+    if (process.env.OPENROUTER_API_KEY) {
+      return openRouterConverse(opts.system, finalMessages, opts.maxTokens ?? getMaxTokens(), opts.temperature);
+    }
+    throw createError('Claude is not configured.', 'auth', false);
   }
 
   try {
@@ -718,6 +722,46 @@ export function getUsageStats(userId?: string): {
  */
 export function isConfigured(): boolean {
   return !!getApiKey();
+}
+
+/**
+ * True when a conversation model is reachable: Anthropic directly, or
+ * OpenRouter (OPENROUTER_API_KEY, model from OPENROUTER_MODEL). Only
+ * claudeConverse honours the OpenRouter fallback.
+ */
+export function isConverseConfigured(): boolean {
+  return !!getApiKey() || !!process.env.OPENROUTER_API_KEY;
+}
+
+const DEFAULT_OPENROUTER_MODEL = 'anthropic/claude-haiku-5.5';
+
+async function openRouterConverse(
+  system: string,
+  messages: ClaudeMessage[],
+  maxTokens: number,
+  temperature?: number,
+): Promise<string> {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.NEXT_PUBLIC_BASE_URL || 'https://www.renewably.ie',
+      'X-Title': 'Renewably',
+    },
+    body: JSON.stringify({
+      model: process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
+      max_tokens: maxTokens,
+      ...(temperature !== undefined ? { temperature } : {}),
+      messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role, content: m.content }))],
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!res.ok) {
+    throw createError(`OpenRouter returned ${res.status}`, res.status === 429 ? 'rate_limit' : 'server', res.status >= 500 || res.status === 429);
+  }
+  const data = await res.json() as { choices?: { message?: { content?: string } }[] };
+  return data.choices?.[0]?.message?.content ?? '';
 }
 
 /**
